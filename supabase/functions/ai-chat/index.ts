@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { validateImageDataUrl } from "./image.ts";
+import { normalizeChatMessages } from "./messages.ts";
 
 // Input validation schema
 interface ChatMessage {
@@ -194,7 +195,7 @@ serve(async (req) => {
     
     // Validate input
     const validation = validateChatRequest(requestBody);
-    if (!validation.valid) {
+    if (!validation.valid || !validation.data) {
       console.error('Validation error:', validation.error);
       return new Response(
         JSON.stringify({ error: validation.error }), 
@@ -205,7 +206,8 @@ serve(async (req) => {
       );
     }
 
-    const { messages, subject, language, imageDataUrl } = validation.data!;
+    const { messages, subject, language, imageDataUrl } = validation.data;
+    const safeMessages = normalizeChatMessages(messages);
     
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -236,8 +238,8 @@ serve(async (req) => {
         model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt + languageInstruction },
-          ...messages.map((message, index) => {
-            if (!imageDataUrl || index !== messages.length - 1) return message;
+          ...safeMessages.map((message, index) => {
+            if (!imageDataUrl || index !== safeMessages.length - 1) return message;
             return {
               ...message,
               content: [

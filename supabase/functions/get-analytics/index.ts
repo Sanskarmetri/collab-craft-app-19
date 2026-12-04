@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { getCompletedQuizResults } from "./quiz-analytics.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -12,13 +13,22 @@ serve(async (req) => {
   }
 
   try {
+    const authHeader = req.headers.get('Authorization');
+    const bearerMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
+    if (!bearerMatch) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const token = bearerMatch[1];
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: `Bearer ${token}` } } }
     );
 
-    const authHeader = req.headers.get('Authorization')!;
-    const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
@@ -46,11 +56,14 @@ serve(async (req) => {
       .order('date', { ascending: true });
 
     // Fetch quiz performance by subject
-    const { data: quizzes } = await supabase
-      .from('quizzes')
-      .select('subject, score, created_at')
+    const { data: quizAttempts } = await supabase
+      .from('quiz_attempts')
+      .select('subject, score, status, completed_at')
       .eq('user_id', user.id)
-      .gte('created_at', startDate.toISOString());
+      .eq('status', 'completed')
+      .gte('completed_at', startDate.toISOString())
+      .not('score', 'is', null);
+    const quizzes = getCompletedQuizResults(quizAttempts ?? []);
 
     // Calculate subject performance
     const subjectScores: Record<string, number[]> = {};

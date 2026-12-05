@@ -36,8 +36,6 @@ serve(async (req) => {
     }
 
     const { triggerType } = await req.json();
-    console.log(`Checking achievements for user ${user.id}, trigger: ${triggerType}`);
-
     // Fetch user stats
     const { data: profile } = await supabase
       .from('profiles')
@@ -102,8 +100,6 @@ serve(async (req) => {
       daily_study_minutes: todayAnalytics?.total_study_minutes || 0,
       morning_sessions: morningSessions,
     };
-
-    console.log('User stats:', userStats);
 
     // Fetch all achievements
     const { data: achievements } = await supabase
@@ -170,7 +166,6 @@ serve(async (req) => {
             });
 
           newAchievements.push(achievement);
-          console.log(`Awarded achievement: ${achievement.name}`);
         }
       }
     }

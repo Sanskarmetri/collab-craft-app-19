@@ -114,7 +114,7 @@ serve(async (req) => {
       );
     }
 
-    console.log(`Session ${sessionId} rescheduled from ${session.date} to ${newDate || session.date}`);
+    console.log("Timetable session rescheduled");
 
     return new Response(
       JSON.stringify({ 

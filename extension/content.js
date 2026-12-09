@@ -6,7 +6,7 @@ function checkAndBlockSite() {
         const blockedSites = sitesResponse.sites || [];
         const currentHostname = window.location.hostname;
         
-        const isBlocked = blockedSites.some((site) => currentHostname.includes(site));
+        const isBlocked = blockedSites.some((site) => currentHostname === site || currentHostname.endsWith(`.${site}`));
         
         if (isBlocked) {
           // Create full-page overlay

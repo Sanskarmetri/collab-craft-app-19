@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Open study app
   openAppBtn.addEventListener('click', () => {
     chrome.tabs.create({
-      url: 'https://60740f4f-0f2e-451e-a6f4-51a143c53bf1.lovableproject.com/focus',
+      url: 'https://collab-craft-app-19.lovable.app/focus',
     });
   });
 

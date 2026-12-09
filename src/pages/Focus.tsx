@@ -16,10 +16,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useFocusSession } from '@/hooks/useFocusSession';
+import { FocusSubject, useFocusSession } from '@/hooks/useFocusSession';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const focusSubjects: { value: FocusSubject; label: string }[] = [
+  { value: 'history', label: 'History' },
+  { value: 'geography', label: 'Geography' },
+  { value: 'polity', label: 'Polity' },
+  { value: 'economics', label: 'Economics' },
+  { value: 'science_tech', label: 'Science & Technology' },
+  { value: 'ethics', label: 'Ethics' },
+  { value: 'current_affairs', label: 'Current Affairs' },
+];
 
 const presets = [
   { label: '25 min', value: 25 },
@@ -38,7 +49,7 @@ export default function Focus() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [selectedPreset, setSelectedPreset] = useState(45);
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState<FocusSubject | ''>('');
   const [topic, setTopic] = useState('');
   const [showBreakDialog, setShowBreakDialog] = useState(false);
   const [showEndDialog, setShowEndDialog] = useState(false);
@@ -71,7 +82,7 @@ export default function Focus() {
         .select('sessions_completed, total_focus_minutes')
         .eq('date', today)
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
       const { data: profile } = await supabase
         .from('profiles')
@@ -95,14 +106,14 @@ export default function Focus() {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const progress = totalDuration > 0 ? ((totalDuration - timeLeft) / totalDuration) * 100 : 0;
+  const progress = totalDuration > 0 ? Math.min(100, (focusTime / totalDuration) * 100) : 0;
 
   const handleStart = () => {
     if (!subject || !topic) {
       toast({ title: 'Session details required', description: 'Enter a subject and topic before starting.' });
       return;
     }
-    startSession(selectedPreset, { subject: subject as any, topic, duration: selectedPreset });
+    startSession(selectedPreset, { subject, topic, duration: selectedPreset });
   };
 
   const handleBreakRequest = (minutes: number) => {
@@ -168,12 +179,16 @@ export default function Focus() {
               <CardContent className="space-y-4">
                 <div>
                   <Label htmlFor="subject">Subject</Label>
-                  <Input
-                    id="subject"
-                    placeholder="e.g., History, Polity, Geography"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                  />
+                  <Select value={subject} onValueChange={(value) => setSubject(value as FocusSubject)}>
+                    <SelectTrigger id="subject" aria-label="Subject">
+                      <SelectValue placeholder="Choose a subject" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {focusSubjects.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="topic">Topic</Label>
@@ -388,9 +403,9 @@ export default function Focus() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={countdown > 0}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmBreak} disabled={countdown > 0}>
+            <Button type="button" onClick={confirmBreak} disabled={countdown > 0}>
               Confirm Break
-            </AlertDialogAction>
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -414,13 +429,14 @@ export default function Focus() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={countdown > 0}>Keep Studying</AlertDialogCancel>
-            <AlertDialogAction
+            <Button
+              type="button"
               onClick={confirmEnd}
               disabled={countdown > 0}
-              className="bg-destructive"
+              variant="destructive"
             >
               End Session
-            </AlertDialogAction>
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
